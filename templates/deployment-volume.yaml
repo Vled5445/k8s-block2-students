@@ -30,12 +30,12 @@ spec:
           volumeMounts:
             # Куда внутри контейнера смонтировать том:
             - name: config-volume
-              mountPath: <ВПИШИТЕ путь в контейнере>   # /etc/calc
+              mountPath: /etc/calc   # /etc/calc
       volumes:
         # Сам том: источник — ConfigMap
         - name: config-volume
           configMap:
-            name: <ВПИШИТЕ имя configmap>   # calc-file-config
+            name: calc-file-config   # calc-file-config
 
 # ------------------------------------------------------------
 #   kubectl apply -f deployment-volume.yaml
