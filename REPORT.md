@@ -662,7 +662,6 @@ spec:
 ### solution/incident/01-ingress.yaml
 
 ```
-# Поломка 1 из 3. Ingress указывает... куда?
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
@@ -678,7 +677,7 @@ spec:
             pathType: Prefix
             backend:
               service:
-                name: calc-svc          # <-- ?
+                name: calc-svc
                 port:
                   number: 80
 
@@ -689,7 +688,6 @@ spec:
 ### solution/incident/02-service.yaml
 
 ```
-# Поломка 2 из 3. Service с опечаткой в selector
 apiVersion: v1
 kind: Service
 metadata:
@@ -698,7 +696,7 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    app: calc-ap                        # <-- ?
+    app: calc-ap
   ports:
     - port: 80
       targetPort: 5000
@@ -710,7 +708,6 @@ spec:
 ### solution/incident/03-deployment.yaml
 
 ```
-# Поломка 3 из 3. Deployment с несуществующим образом
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -728,7 +725,7 @@ spec:
     spec:
       containers:
         - name: calc-app
-          image: calc-app:v-missing            # <-- ?
+          image: calc-app:v-missing
           imagePullPolicy: Never
           ports:
             - containerPort: 5000
@@ -763,7 +760,6 @@ spec:
 ### solution/secret-example.yaml
 
 ```
-# Только учебное значение. Настоящие секреты в Git не хранятся.
 apiVersion: v1
 kind: Secret
 metadata: {name: api-token, namespace: lab-vlad-2}
