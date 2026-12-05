@@ -1,24 +1,12 @@
-# ============================================================
-# Шаблон к заданию 4. Service — тип ClusterIP
-# ------------------------------------------------------------
-# ============================================================
-
 apiVersion: v1
 kind: Service
-
 metadata:
-  name: calc-service          # calc-service
-  namespace: demo       # demo
-
+  name: calc-service
+  namespace: demo
 spec:
-  type: ClusterIP                  # ClusterIP
+  type: ClusterIP
   selector:
-    app: calc-app               # как у подов: calc-app
+    app: calc-app
   ports:
-    - port: 80      # 80
-      targetPort: 5000   # 5000
-
-# ------------------------------------------------------------
-#   kubectl apply -f service-clusterip.yaml
-#   kubectl get svc -n demo
-# ------------------------------------------------------------
+    - port: 80
+      targetPort: 5000
