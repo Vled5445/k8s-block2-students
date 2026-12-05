@@ -1,4 +1,3 @@
-# Поломка 2 из 3. Service с опечаткой в selector
 apiVersion: v1
 kind: Service
 metadata:
@@ -7,7 +6,7 @@ metadata:
 spec:
   type: ClusterIP
   selector:
-    app: calc-ap                        # <-- ?
+    app: calc-ap
   ports:
     - port: 80
       targetPort: 5000

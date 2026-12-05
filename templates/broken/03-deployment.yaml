@@ -1,4 +1,3 @@
-# Поломка 3 из 3. Deployment с несуществующим образом
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -16,7 +15,7 @@ spec:
     spec:
       containers:
         - name: calc-app
-          image: calc-app:v3            # <-- ?
+          image: calc-app:v3
           imagePullPolicy: Never
           ports:
             - containerPort: 5000
