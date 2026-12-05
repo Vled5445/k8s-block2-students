@@ -10,6 +10,13 @@ ConfigMap `calc-config` хранит `APP_NAME=calc-prod`, `CALC_PRECISION="4"`.
 
 ## 5–8. Файлы конфигурации и Secret
 
+| Способ | Обновление без перезапуска | Что нужно приложению | Целый файл |
+|---|---|---|---|
+| Переменные окружения | Нет | Перезапустить контейнер | Неудобно |
+| Файл из ConfigMap | Да, с задержкой | Перечитать файл | Удобно |
+
+
+
 ConfigMap смонтирован в `/etc/calc/app.conf`. Без пересоздания Pod содержимое сменилось с `mode = production` на `mode = debug`: [до](#file-8), [после](#file-7). Kubernetes обновляет проекцию тома с задержкой; приложение должно перечитать файл. Монтирование через `subPath` автоматически не обновляется. В отличие от env, файл подходит для целых конфигураций и может обновиться без restart.
 
 Secret `db-credentials` создан с учебными значениями из задания. `/config` показал `calc_user` и `s3cret-pass` ([вывод](#file-9)). Base64 — кодирование, а не шифрование; доступ ограничивают RBAC и другие меры, включая шифрование Secret в etcd при соответствующей настройке. Secret не следует выводить в логи, коммитить или отдавать через HTTP в настоящем сервисе. В манифесте с Secret отдельно заданы `env` и `envFrom`, поэтому обе группы настроек доступны одновременно. Для задачи 8 создан отдельный учебный Secret с примером `newpassword`, успешно декодированный ([вывод](#file-10)); это демонстрационный пароль, не настоящий доступ.
@@ -24,7 +31,7 @@ ClusterIP предназначен для доступа внутри класт
 | NodePort | порт каждого узла, при наличии маршрута | временная демонстрация |
 | LoadBalancer | внешний адрес балансировщика при поддержке провайдера | публичный сервис в облаке |
 
-PostgreSQL для внутреннего приложения — ClusterIP; публичный сайт — Ingress за балансировщиком либо LoadBalancer; демонстрация — NodePort при доступности узла. Одного Ingress хватает для нескольких правил по host. В нашем случае `calc.local` направляет в калькулятор, `web.local` — в nginx; оба ответа получены через port-forward ingress-controller и HTTP Host ([калькулятор](#file-18), [nginx](#file-19)). На macOS это не требует изменения `/etc/hosts`, но такой способ отличается от проверки локальной DNS-записи.
+PostgreSQL для внутреннего приложения — ClusterIP; публичный сайт — Ingress за балансировщиком либо LoadBalancer; демонстрация — NodePort при доступности узла. Service ingress-контроллера имеет тип NodePort: контроллер принимает внешний трафик и направляет его по правилам к внутренним сервисам. Одного Ingress хватает для нескольких правил по host. В нашем случае `calc.local` направляет в калькулятор, `web.local` — в nginx; оба ответа получены через port-forward ingress-controller и HTTP Host ([калькулятор](#file-18), [nginx](#file-19)). На macOS это не требует изменения `/etc/hosts`, но такой способ отличается от проверки локальной DNS-записи.
 
 ## 16. Диагностика инцидента
 
@@ -40,12 +47,12 @@ PostgreSQL для внутреннего приложения — ClusterIP; п�
 
 ## 17. Итог
 
-Путь запроса: клиент → ingress-controller → правило host/path → Service → выбранный готовый Pod → контейнер. Финальная сборка в отдельном namespace использует ConfigMap, Deployment, Service и Ingress; запрос с заголовком `Host: final.local` вернул `calc-final` ([результат](#file-23)). Время выполнения челленджа не измерялось; скриншот не сделан, сохранён текст фактического ответа.
+Путь запроса: клиент → ingress-controller → правило host/path → Service → выбранный готовый Pod → контейнер. Финальная сборка в отдельном namespace использует ConfigMap, Deployment, Service и Ingress; запрос с заголовком `Host: final.local` вернул `calc-final` ([результат](#file-23)). При повторной проверке в отдельном namespace с готовым манифестом Deployment стал готов за 4,22 секунды; время подготовки манифеста в замер не входило ([журнал](#file-25), [ответ](#file-24)). При повторе использовалось имя repeat-final.local. Исходное время выполнения не измерялось.
 
 
 ---
 
-## Манифесты и результаты проверок
+## Приложение: манифесты и выводы команд
 
 <a id="file-0"></a>
 
@@ -340,6 +347,47 @@ ingress.networking.k8s.io/calc-ingress   nginx   incident.local             80  
 
 <a id="file-24"></a>
 
+### evidence/17-repeat-response.txt
+
+```
+{"app_name":"calc-final","calc_precision":4,"db_password":"<\u043d\u0435 \u0437\u0430\u0434\u0430\u043d>","db_user":"<\u043d\u0435 \u0437\u0430\u0434\u0430\u043d>"}
+
+```
+
+<a id="file-25"></a>
+
+### evidence/17-repeat-timed.txt
+
+```
+Повторный запуск с подготовленным манифестом, отдельное пространство lab-vlad-final-repeat.
+$ kubectl apply -f solution/final-repeat.yaml
+namespace/lab-vlad-final-repeat created
+configmap/calc-config created
+deployment.apps/calc-app created
+service/calc-service created
+ingress.networking.k8s.io/calc-ingress created
+
+$ kubectl rollout status deployment/calc-app -n lab-vlad-final-repeat --timeout=120s
+Waiting for deployment "calc-app" rollout to finish: 0 of 2 updated replicas are available...
+Waiting for deployment "calc-app" rollout to finish: 1 of 2 updated replicas are available...
+deployment "calc-app" successfully rolled out
+
+Время от запуска apply до готовности Deployment: 4.22 с
+$ kubectl get pods,svc,ingress -n lab-vlad-final-repeat
+NAME                           READY   STATUS    RESTARTS   AGE
+pod/calc-app-5f78c7765-6q75v   1/1     Running   0          3s
+pod/calc-app-5f78c7765-ndlbw   1/1     Running   0          3s
+
+NAME                   TYPE        CLUSTER-IP      EXTERNAL-IP   PORT(S)   AGE
+service/calc-service   ClusterIP   10.110.23.117   <none>        80/TCP    3s
+
+NAME                                     CLASS   HOSTS                ADDRESS   PORTS   AGE
+ingress.networking.k8s.io/calc-ingress   nginx   repeat-final.local             80      3s
+
+```
+
+<a id="file-26"></a>
+
 ### solution/configmap-file.yaml
 
 ```
@@ -353,7 +401,7 @@ data:
 
 ```
 
-<a id="file-25"></a>
+<a id="file-27"></a>
 
 ### solution/configmap.yaml
 
@@ -367,7 +415,7 @@ data:
 
 ```
 
-<a id="file-26"></a>
+<a id="file-28"></a>
 
 ### solution/deployment-config.yaml
 
@@ -397,7 +445,7 @@ spec:
 
 ```
 
-<a id="file-27"></a>
+<a id="file-29"></a>
 
 ### solution/deployment-secret.yaml
 
@@ -441,7 +489,7 @@ spec:
 
 ```
 
-<a id="file-28"></a>
+<a id="file-30"></a>
 
 ### solution/deployment-volume.yaml
 
@@ -478,7 +526,7 @@ spec:
 
 ```
 
-<a id="file-29"></a>
+<a id="file-31"></a>
 
 ### solution/deployment.yaml
 
@@ -505,7 +553,59 @@ spec:
 
 ```
 
-<a id="file-30"></a>
+<a id="file-32"></a>
+
+### solution/final-repeat.yaml
+
+```
+apiVersion: v1
+kind: Namespace
+metadata: {name: lab-vlad-final-repeat}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: calc-config, namespace: lab-vlad-final-repeat}
+data: {APP_NAME: calc-final, CALC_PRECISION: "4"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: calc-app, namespace: lab-vlad-final-repeat}
+spec:
+  replicas: 2
+  selector: {matchLabels: {app: calc-app}}
+  template:
+    metadata: {labels: {app: calc-app}}
+    spec:
+      containers:
+      - name: calc
+        image: calc-app:v2
+        imagePullPolicy: Never
+        envFrom: [{configMapRef: {name: calc-config}}]
+        ports: [{containerPort: 5000}]
+---
+apiVersion: v1
+kind: Service
+metadata: {name: calc-service, namespace: lab-vlad-final-repeat}
+spec:
+  selector: {app: calc-app}
+  ports: [{port: 80, targetPort: 5000}]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata: {name: calc-ingress, namespace: lab-vlad-final-repeat}
+spec:
+  ingressClassName: nginx
+  rules:
+  - host: repeat-final.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend: {service: {name: calc-service, port: {number: 80}}}
+
+```
+
+<a id="file-33"></a>
 
 ### solution/final.yaml
 
@@ -557,7 +657,7 @@ spec:
 
 ```
 
-<a id="file-31"></a>
+<a id="file-34"></a>
 
 ### solution/incident/01-ingress.yaml
 
@@ -584,7 +684,7 @@ spec:
 
 ```
 
-<a id="file-32"></a>
+<a id="file-35"></a>
 
 ### solution/incident/02-service.yaml
 
@@ -605,7 +705,7 @@ spec:
 
 ```
 
-<a id="file-33"></a>
+<a id="file-36"></a>
 
 ### solution/incident/03-deployment.yaml
 
@@ -635,7 +735,7 @@ spec:
 
 ```
 
-<a id="file-34"></a>
+<a id="file-37"></a>
 
 ### solution/ingress.yaml
 
@@ -658,7 +758,7 @@ spec:
 
 ```
 
-<a id="file-35"></a>
+<a id="file-38"></a>
 
 ### solution/secret-example.yaml
 
@@ -673,7 +773,7 @@ data:
 
 ```
 
-<a id="file-36"></a>
+<a id="file-39"></a>
 
 ### solution/service.yaml
 
@@ -690,7 +790,7 @@ spec:
 
 ```
 
-<a id="file-37"></a>
+<a id="file-40"></a>
 
 ### solution/web-ingress.yaml
 
